@@ -37,9 +37,7 @@ class _MergesViewState extends ConsumerState<MergesView> {
     final appLocalizations = context.appLocalizations;
     final res = await dialogs.showMessage(
       title: appLocalizations.tip,
-      message: TextSpan(
-        text: '确定要删除扩展配置「${merge.label}」吗？',
-      ),
+      message: TextSpan(text: '确定要删除扩展配置「${merge.label}」吗？'),
       destructive: true,
       confirmText: appLocalizations.delete,
     );
@@ -95,23 +93,22 @@ class _MergesViewState extends ConsumerState<MergesView> {
           final path = await appPath.getMergeFilePath(merge.id);
           return openEditorFile(path, ifMissing: defaultMergeTemplate);
         },
-        onSave: (ctx, title, content) async {
+        onSave: (title, content) async {
           var label = title.trim();
           if (label.isEmpty) {
             final res = await _showNameDialog(initial: merge?.label);
-            if (res == null) return;
+            if (res == null) return null;
             label = res;
           }
           final text = await content.readText();
-          final item = (merge?.copyWith(
-            label: label,
-            lastUpdateTime: DateTime.now(),
-          ) ?? MergeConfig.create(label: label));
+          final item =
+              merge?.copyWith(label: label, lastUpdateTime: DateTime.now()) ??
+              MergeConfig.create(label: label);
           await mergeManager.put(item, text);
-          ref.read(setupActionProvider.notifier).applyProfileDebounce(force: true);
-          if (ctx.mounted) {
-            Navigator.of(ctx).pop();
-          }
+          ref
+              .read(setupActionProvider.notifier)
+              .applyProfileDebounce(force: true);
+          return const EditorSaved();
         },
         onPop: (ctx, title, content) async {
           final res = await dialogs.showSaveChanges();
@@ -122,12 +119,16 @@ class _MergesViewState extends ConsumerState<MergesView> {
               label = merge?.label ?? '未命名配置';
             }
             final text = await content.readText();
-            final item = (merge?.copyWith(
-              label: label,
-              lastUpdateTime: DateTime.now(),
-            ) ?? MergeConfig.create(label: label));
+            final item =
+                (merge?.copyWith(
+                  label: label,
+                  lastUpdateTime: DateTime.now(),
+                ) ??
+                MergeConfig.create(label: label));
             await mergeManager.put(item, text);
-            ref.read(setupActionProvider.notifier).applyProfileDebounce(force: true);
+            ref
+                .read(setupActionProvider.notifier)
+                .applyProfileDebounce(force: true);
           }
           return true;
         },
@@ -223,10 +224,7 @@ class _MergesViewState extends ConsumerState<MergesView> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-            subtitle: Text(
-              subtitleText,
-              style: context.listCaptionStyle,
-            ),
+            subtitle: Text(subtitleText, style: context.listCaptionStyle),
             trailing: Padding(
               padding: const EdgeInsetsDirectional.only(end: 16),
               child: LastUpdateTimeText(

@@ -1,9 +1,8 @@
 import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/common/service_probe.dart';
-import 'package:fl_clash/core/controller.dart';
-import 'package:fl_clash/core/interface.dart';
+import 'package:fl_clash/core/service_probe.dart';
+import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/features.dart';
 import 'package:fl_clash/models/models.dart';
@@ -20,6 +19,7 @@ import 'package:fl_clash/views/dashboard/layout.dart';
 import 'package:fl_clash/views/dashboard/widget_registry.dart';
 import 'package:fl_clash/views/dashboard/widgets/card.dart';
 import 'package:fl_clash/views/dashboard/widgets/service_status.dart';
+import 'package:fl_clash/views/dashboard/widgets/service_status_sheet.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
@@ -27,11 +27,30 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../helpers/core_mocks.dart';
 import '../../helpers/glyph_finders.dart';
 import '../../helpers/test_app.dart';
 import '../../helpers/host_scaffold.dart';
 
-class _MockCore extends Mock implements CoreHandlerInterface {}
+ServiceItem _serviceItemDto(ServiceCheckItem item) => ServiceItem(
+  name: item.name,
+  status: item.status,
+  region: item.region,
+  ip: item.ip,
+  delay: item.delay,
+  chains: item.chains,
+  checkedAt: item.checkedAt,
+  stamp: RouteStampDto(epoch: item.coreEpoch, version: item.routeVersion),
+);
+
+OutboundIp _outboundIpDto(OutboundIpResult result) => OutboundIp(
+  url: result.url,
+  body: result.body,
+  delay: result.delay,
+  chains: result.chains,
+  error: result.error,
+  stamp: RouteStampDto(epoch: result.coreEpoch, version: result.routeVersion),
+);
 
 ServiceCheckItem _item(
   String name,
@@ -59,22 +78,30 @@ OutboundIpResult _address(String ip, String country) => OutboundIpResult(
 );
 
 void main() {
-  setUpAll(() {
-    registerFallbackValue(const ServiceCheckParams(timeout: 0));
-    registerFallbackValue(const OutboundIpParams(timeout: 0));
-  });
+  late CoreMocks mocks;
 
-  late _MockCore core;
-
-  setUp(() => core = _MockCore());
+  setUp(() => mocks = coreMocks());
 
   void answer(
     FutureOr<List<ServiceCheckItem>> Function(ServiceCheckParams params) check,
   ) {
-    when(() => core.serviceCheck(any())).thenAnswer(
-      (invocation) async =>
-          check(invocation.positionalArguments.single as ServiceCheckParams),
-    );
+    when(
+      () => mocks.api.checkServices(
+        any(),
+        any(),
+        timeout: any(named: 'timeout'),
+        guard: any(named: 'guard'),
+      ),
+    ).thenAnswer((invocation) async {
+      final items = await check(
+        ServiceCheckParams(
+          proxyName: invocation.positionalArguments[0] as String,
+          names: invocation.positionalArguments[1] as List<String>,
+          timeout: invocation.namedArguments[#timeout] as int,
+        ),
+      );
+      return items.map(_serviceItemDto).toList();
+    });
   }
 
   Widget app({
@@ -87,10 +114,23 @@ void main() {
     Widget body = const ServiceStatusCard(),
     IpQuality? ipQuality,
   }) {
-    when(() => core.outboundIp(any())).thenAnswer((invocation) async {
-      if (outboundIp == null) return Completer<OutboundIpResult>().future;
-      return outboundIp(
-        invocation.positionalArguments.single as OutboundIpParams,
+    when(
+      () => mocks.api.outboundIp(
+        any(),
+        any(),
+        timeout: any(named: 'timeout'),
+        guard: any(named: 'guard'),
+      ),
+    ).thenAnswer((invocation) async {
+      if (outboundIp == null) return Completer<OutboundIp>().future;
+      return _outboundIpDto(
+        await outboundIp(
+          OutboundIpParams(
+            proxyName: invocation.positionalArguments[0] as String,
+            urls: invocation.positionalArguments[1] as List<String>,
+            timeout: invocation.namedArguments[#timeout] as int,
+          ),
+        ),
       );
     });
     return TestApp(
@@ -109,7 +149,7 @@ void main() {
             live: true,
           ),
         ),
-        coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+        coreHandlerProvider.overrideWithValue(mocks.controller),
         ipQualityProvider.overrideWith(
           (_, _) => ipQuality != null
               ? Future.value(ipQuality)
@@ -458,8 +498,16 @@ void main() {
 
   const quality = IpQuality(
     ip: '203.0.113.7',
-    source: IpQualitySource.ipApiIs,
     type: IpType.residential,
+    reports: [
+      IpSourceReport(
+        source: IpQualitySource.ipApiIs,
+        vpn: false,
+        proxy: false,
+        tor: false,
+        abuser: false,
+      ),
+    ],
     organization: 'Example Broadband',
     asn: 64500,
   );
@@ -1016,43 +1064,38 @@ void main() {
     );
   });
 
-  testWidgets(
-    'sort mode in the manage page shows handles and drags a service',
-    (tester) async {
-      answer((params) => const []);
-      await tester.pumpWidget(app());
-      await tester.pumpAndSettle();
-      await openManage(tester);
+  testWidgets('long pressing a service in the manage page drags it', (
+    tester,
+  ) async {
+    answer((params) => const []);
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    await openManage(tester);
 
-      expect(find.byGlyph(AppGlyphs.dragHandle), findsNothing);
-      await tester.tap(find.byTooltip('Sort'));
-      await tester.pumpAndSettle();
-      expect(find.byGlyph(AppGlyphs.dragHandle), findsWidgets);
-
-      final row = find.widgetWithText(
-        DecorationListItem,
-        ServiceTarget.google.label,
-      );
-      final rowHeight = tester.getSize(row).height;
-      final gesture = await tester.startGesture(
-        tester.getCenter(
-          find.descendant(
-            of: row,
-            matching: find.text(ServiceTarget.google.label),
-          ),
+    expect(find.byGlyph(AppGlyphs.dragHandle), findsNothing);
+    final row = find.widgetWithText(
+      DecorationListItem,
+      ServiceTarget.google.label,
+    );
+    final rowHeight = tester.getSize(row).height;
+    final gesture = await tester.startGesture(
+      tester.getCenter(
+        find.descendant(
+          of: row,
+          matching: find.text(ServiceTarget.google.label),
         ),
-      );
-      await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
-      for (var step = 0; step < 4; step++) {
-        await gesture.moveBy(Offset(0, rowHeight * 0.3));
-        await tester.pump();
-      }
-      await gesture.up();
-      await tester.pumpAndSettle();
+      ),
+    );
+    await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+    for (var step = 0; step < 4; step++) {
+      await gesture.moveBy(Offset(0, rowHeight * 0.3));
+      await tester.pump();
+    }
+    await gesture.up();
+    await tester.pumpAndSettle();
 
-      expect(settingsOf(tester).serviceOrder.take(2), ['github', 'google']);
-    },
-  );
+    expect(settingsOf(tester).serviceOrder.take(2), ['github', 'google']);
+  });
 
   Finder formField(String title) => find.descendant(
     of: find.widgetWithText(FormRow, title),
@@ -1095,7 +1138,9 @@ void main() {
     await tester.scrollUntilVisible(customRow, 200, scrollable: scrollable);
     await tester.pumpAndSettle();
 
-    await tester.longPress(find.text('example.com'));
+    await tester.tap(
+      find.descendant(of: customRow, matching: find.byTooltip('More')),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Edit'));
     await tester.pumpAndSettle();
@@ -1112,7 +1157,10 @@ void main() {
     expect(find.text('My Probe'), findsOneWidget);
     expect(find.text('https://probe.example/204'), findsOneWidget);
 
-    await tester.longPress(find.text('My Probe'));
+    final editedRow = find.widgetWithText(DecorationListItem, 'My Probe');
+    await tester.tap(
+      find.descendant(of: editedRow, matching: find.byTooltip('More')),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
@@ -1126,21 +1174,23 @@ void main() {
   testWidgets(
     'checks a custom website latency and outbound IP like built-ins',
     (tester) async {
-      final asked = <ServiceCheckParams>[];
-      answer((params) {
-        asked.add(params);
-        return [
+      final asked = <CustomServiceTarget>[];
+      answer(
+        (params) => [
           for (final name in params.names)
             _item(name, ServiceProbeStatus.available, delay: 20),
-          for (final custom in params.custom)
-            _item(
-              custom.name,
+        ],
+      );
+      customServiceProbeOverride =
+          (target, {required proxyName, required timeout}) async {
+            asked.add(target);
+            return const ServiceCheck(
               ServiceProbeStatus.available,
               delay: 42,
-              chains: const ['JP-01'],
-            ),
-        ];
-      });
+              chains: ['JP-01'],
+            );
+          };
+      addTearDown(() => customServiceProbeOverride = null);
       await tester.pumpWidget(
         app(
           outboundIp: (_) => _address('198.51.100.8', 'JP'),
@@ -1174,18 +1224,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(
-        asked.any(
-          (params) =>
-              params.custom.length == 1 &&
-              params.custom.single ==
-                  const CustomServiceCheck(
-                    name: 'custom:1',
-                    url: 'https://probe.example/204',
-                  ),
-        ),
-        isTrue,
-      );
+      expect(asked, contains(customTarget));
 
       await tester.tap(find.byType(ServiceStatusCard));
       await tester.pumpAndSettle();

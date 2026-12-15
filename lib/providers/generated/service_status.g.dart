@@ -50,7 +50,7 @@ final class ServiceStatusProvider
   }
 }
 
-String _$serviceStatusHash() => r'441e204dd45a565b2f03de84f03104a018614993';
+String _$serviceStatusHash() => r'619321fcd567c1adb5d5ab036e6fae60b6caee76';
 
 abstract class _$ServiceStatus
     extends $Notifier<RoutedProbeState<ServiceTarget, ServiceCheck>> {

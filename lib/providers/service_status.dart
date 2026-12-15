@@ -1,5 +1,5 @@
 import 'package:fl_clash/common/mixin.dart';
-import 'package:fl_clash/common/service_probe.dart';
+import 'package:fl_clash/core/service_probe.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -40,9 +40,8 @@ class ServiceStatus extends _$ServiceStatus
       if (check != null)
         target: ProbeAnswer(
           value: check,
-          coreEpoch: check.coreEpoch,
-          routeVersion: check.routeVersion,
-          hits: check.hits,
+          coreEpoch: check.coreEpoch > 0 ? check.coreEpoch : null,
+          routeVersion: check.routeVersion > 0 ? check.routeVersion : null,
           timedOut: check.status == ServiceProbeStatus.timeout,
         ),
     };

@@ -13,9 +13,11 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  FLUTTER_VERSION: '3.50.1'
-  GO_VERSION: '1.27.1'
+  FLUTTER_VERSION: '3.50.2'
+  GO_VERSION: '1.27.3'
   NDK_VERSION: r28c
+  CA_BUNDLE: cacert-2026-09-25.pem
+  CA_BUNDLE_SHA256: a41b5d356aea97a529fe27e0f7316d2f9d946d75927476cf9cf1b90637d00505
 
 permissions:
   contents: write
@@ -58,7 +60,7 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version: ${{ env.GO_VERSION }}
-          cache-dependency-path: core/go.sum
+          cache-dependency-path: concord/crates/tsnet/go/go.sum
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -103,13 +105,13 @@ jobs:
             name="${{ github.ref_name }}"
             ver="${tag#v}"
           else
-            tag="v0.9.5-build.${{ github.run_number }}"
-            name="Release v0.9.5-build.${{ github.run_number }}"
-            ver="0.9.5-build.${{ github.run_number }}"
+            tag="v0.9.6-build.${{ github.run_number }}"
+            name="Release v0.9.6-build.${{ github.run_number }}"
+            ver="0.9.6-build.${{ github.run_number }}"
           fi
           echo "tag=$tag" >> $GITHUB_OUTPUT
           echo "name=$name" >> $GITHUB_OUTPUT
-          code=$((2026112600 + ${{ github.run_number }}))
+          code=$((2026121500 + ${{ github.run_number }}))
           sed -i "s/^version: .*/version: ${ver}+${code}/" pubspec.yaml
           echo "Updated pubspec.yaml to: $(grep '^version:' pubspec.yaml)"
 
@@ -122,11 +124,8 @@ jobs:
       # Pinned by hash, so a new bundle from https://curl.se/docs/caextract.html is a reviewed bump.
       - name: Fetch CA certificates
         shell: bash
-        env:
-          CA_BUNDLE: cacert-2026-09-25.pem
-          CA_BUNDLE_SHA256: a41b5d356aea97a529fe27e0f7316d2f9d946d75927476cf9cf1b90637d00505
         run: |
-          bundle=core/Clash.Meta/component/ca/ca-certificates.crt
+          bundle=concord/assets/ca-certificates.crt
           curl -fsSL --retry 3 -o "$bundle" "https://curl.se/ca/$CA_BUNDLE"
           echo "$CA_BUNDLE_SHA256  $bundle" | sha256sum -c -
 
@@ -164,16 +163,24 @@ jobs:
             Add-Content $env:GITHUB_PATH "C:\Program Files (x86)\Inno Setup 6"
           }
 
+      # BoringSSL's x86_64 assembly needs NASM.
+      - name: Install NASM
+        shell: bash
+        run: |
+          choco install nasm --no-progress -y > /dev/null
+          echo 'C:\Program Files\NASM' >> "$GITHUB_PATH"
+          echo 'LIBCLANG_PATH=C:\Program Files\LLVM\bin' >> "$GITHUB_ENV"
+
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
           go-version: ${{ env.GO_VERSION }}
-          cache-dependency-path: core/go.sum
+          cache-dependency-path: concord/crates/tsnet/go/go.sum
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          channel: master
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
@@ -186,13 +193,13 @@ jobs:
             name="${{ github.ref_name }}"
             ver="${tag#v}"
           else
-            tag="v0.9.5-build.${{ github.run_number }}"
-            name="Release v0.9.5-build.${{ github.run_number }}"
-            ver="0.9.5-build.${{ github.run_number }}"
+            tag="v0.9.6-build.${{ github.run_number }}"
+            name="Release v0.9.6-build.${{ github.run_number }}"
+            ver="0.9.6-build.${{ github.run_number }}"
           fi
           echo "tag=$tag" >> $GITHUB_OUTPUT
           echo "name=$name" >> $GITHUB_OUTPUT
-          code=$((2026112600 + ${{ github.run_number }}))
+          code=$((2026121500 + ${{ github.run_number }}))
           sed -i "s/^version: .*/version: ${ver}+${code}/" pubspec.yaml
           echo "Updated pubspec.yaml to: $(grep '^version:' pubspec.yaml)"
 
@@ -203,11 +210,8 @@ jobs:
 
       - name: Fetch CA certificates
         shell: bash
-        env:
-          CA_BUNDLE: cacert-2026-09-25.pem
-          CA_BUNDLE_SHA256: a41b5d356aea97a529fe27e0f7316d2f9d946d75927476cf9cf1b90637d00505
         run: |
-          bundle=core/Clash.Meta/component/ca/ca-certificates.crt
+          bundle=concord/assets/ca-certificates.crt
           curl -fsSL --retry 3 -o "$bundle" "https://curl.se/ca/$CA_BUNDLE"
           echo "$CA_BUNDLE_SHA256  $bundle" | sha256sum -c -
 
@@ -242,7 +246,7 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version: ${{ env.GO_VERSION }}
-          cache-dependency-path: core/go.sum
+          cache-dependency-path: concord/crates/tsnet/go/go.sum
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -270,13 +274,13 @@ jobs:
             name="${{ github.ref_name }}"
             ver="${tag#v}"
           else
-            tag="v0.9.5-build.${{ github.run_number }}"
-            name="Release v0.9.5-build.${{ github.run_number }}"
-            ver="0.9.5-build.${{ github.run_number }}"
+            tag="v0.9.6-build.${{ github.run_number }}"
+            name="Release v0.9.6-build.${{ github.run_number }}"
+            ver="0.9.6-build.${{ github.run_number }}"
           fi
           echo "tag=$tag" >> $GITHUB_OUTPUT
           echo "name=$name" >> $GITHUB_OUTPUT
-          code=$((2026112600 + ${{ github.run_number }}))
+          code=$((2026121500 + ${{ github.run_number }}))
           sed -i.bak "s/^version: .*/version: ${ver}+${code}/" pubspec.yaml
           rm -f pubspec.yaml.bak
           echo "Updated pubspec.yaml to: $(grep '^version:' pubspec.yaml)"
@@ -288,11 +292,8 @@ jobs:
 
       - name: Fetch CA certificates
         shell: bash
-        env:
-          CA_BUNDLE: cacert-2026-09-25.pem
-          CA_BUNDLE_SHA256: a41b5d356aea97a529fe27e0f7316d2f9d946d75927476cf9cf1b90637d00505
         run: |
-          bundle=core/Clash.Meta/component/ca/ca-certificates.crt
+          bundle=concord/assets/ca-certificates.crt
           curl -fsSL --retry 3 -o "$bundle" "https://curl.se/ca/$CA_BUNDLE"
           echo "$CA_BUNDLE_SHA256  $bundle" | shasum -a 256 -c -
 
@@ -327,8 +328,8 @@ jobs:
             tag="$GITHUB_REF_NAME"
             name="$GITHUB_REF_NAME"
           else
-            tag="v0.9.5-build.${GITHUB_RUN_NUMBER}"
-            name="Release v0.9.5-build.${GITHUB_RUN_NUMBER}"
+            tag="v0.9.6-build.${GITHUB_RUN_NUMBER}"
+            name="Release v0.9.6-build.${GITHUB_RUN_NUMBER}"
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "name=$name" >> "$GITHUB_OUTPUT"
