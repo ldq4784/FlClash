@@ -32,7 +32,7 @@ class FlutterWindow : public Win32Window {
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
   HWND flutter_view_ = nullptr;
 
-  // rust_api's window module, which sees what a plugin's top-level window
+  // `native`'s window module, which sees what a plugin's top-level window
   // procedure delegate saw.
   WindowMessageFunction window_message_;
 };

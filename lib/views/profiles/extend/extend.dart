@@ -125,12 +125,14 @@ class _ExtendViewState extends ConsumerState<ExtendView> {
             behavior: const ShowBarScrollBehavior(),
             child: CustomScrollView(
               slivers: [
-                SliverToBoxAdapter(
-                  child: SizedBox(height: context.sectionsTopPadding),
+                SliverSections(
+                  padded: false,
+                  slivers: [
+                    const ScriptContent(),
+                    const AddedRulesContent(),
+                    _MergeSection(profileId: widget.profileId),
+                  ],
                 ),
-                const ScriptContent(),
-                const AddedRulesContent(),
-                _MergeSection(profileId: widget.profileId),
                 SliverToBoxAdapter(
                   child: SizedBox(height: context.bottomInset),
                 ),
@@ -168,7 +170,7 @@ class _MergeSection extends ConsumerWidget {
             final merges = (snapshot.data?[0] as List<MergeConfig>?) ?? [];
             final selectedIds = (snapshot.data?[1] as List<String>?) ?? [];
             return SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: context.listInsets.page(),
               sliver: SliverToBoxAdapter(
                 child: generateSection(
                   title: '扩展配置',

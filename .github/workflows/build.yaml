@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  FLUTTER_VERSION: '3.50.2'
+  FLUTTER_VERSION: '3.50.3'
   GO_VERSION: '1.27.3'
   NDK_VERSION: r28c
   CA_BUNDLE: cacert-2026-09-25.pem
@@ -105,13 +105,13 @@ jobs:
             name="${{ github.ref_name }}"
             ver="${tag#v}"
           else
-            tag="v0.9.6-build.${{ github.run_number }}"
-            name="Release v0.9.6-build.${{ github.run_number }}"
-            ver="0.9.6-build.${{ github.run_number }}"
+            tag="v0.9.7-build.${{ github.run_number }}"
+            name="Release v0.9.7-build.${{ github.run_number }}"
+            ver="0.9.7-build.${{ github.run_number }}"
           fi
           echo "tag=$tag" >> $GITHUB_OUTPUT
           echo "name=$name" >> $GITHUB_OUTPUT
-          code=$((2026121500 + ${{ github.run_number }}))
+          code=$((2026122200 + ${{ github.run_number }}))
           sed -i "s/^version: .*/version: ${ver}+${code}/" pubspec.yaml
           echo "Updated pubspec.yaml to: $(grep '^version:' pubspec.yaml)"
 
@@ -193,13 +193,13 @@ jobs:
             name="${{ github.ref_name }}"
             ver="${tag#v}"
           else
-            tag="v0.9.6-build.${{ github.run_number }}"
-            name="Release v0.9.6-build.${{ github.run_number }}"
-            ver="0.9.6-build.${{ github.run_number }}"
+            tag="v0.9.7-build.${{ github.run_number }}"
+            name="Release v0.9.7-build.${{ github.run_number }}"
+            ver="0.9.7-build.${{ github.run_number }}"
           fi
           echo "tag=$tag" >> $GITHUB_OUTPUT
           echo "name=$name" >> $GITHUB_OUTPUT
-          code=$((2026121500 + ${{ github.run_number }}))
+          code=$((2026122200 + ${{ github.run_number }}))
           sed -i "s/^version: .*/version: ${ver}+${code}/" pubspec.yaml
           echo "Updated pubspec.yaml to: $(grep '^version:' pubspec.yaml)"
 
@@ -274,13 +274,13 @@ jobs:
             name="${{ github.ref_name }}"
             ver="${tag#v}"
           else
-            tag="v0.9.6-build.${{ github.run_number }}"
-            name="Release v0.9.6-build.${{ github.run_number }}"
-            ver="0.9.6-build.${{ github.run_number }}"
+            tag="v0.9.7-build.${{ github.run_number }}"
+            name="Release v0.9.7-build.${{ github.run_number }}"
+            ver="0.9.7-build.${{ github.run_number }}"
           fi
           echo "tag=$tag" >> $GITHUB_OUTPUT
           echo "name=$name" >> $GITHUB_OUTPUT
-          code=$((2026121500 + ${{ github.run_number }}))
+          code=$((2026122200 + ${{ github.run_number }}))
           sed -i.bak "s/^version: .*/version: ${ver}+${code}/" pubspec.yaml
           rm -f pubspec.yaml.bak
           echo "Updated pubspec.yaml to: $(grep '^version:' pubspec.yaml)"
@@ -328,8 +328,8 @@ jobs:
             tag="$GITHUB_REF_NAME"
             name="$GITHUB_REF_NAME"
           else
-            tag="v0.9.6-build.${GITHUB_RUN_NUMBER}"
-            name="Release v0.9.6-build.${GITHUB_RUN_NUMBER}"
+            tag="v0.9.7-build.${GITHUB_RUN_NUMBER}"
+            name="Release v0.9.7-build.${GITHUB_RUN_NUMBER}"
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "name=$name" >> "$GITHUB_OUTPUT"

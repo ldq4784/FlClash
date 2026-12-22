@@ -303,79 +303,68 @@ bool isNonEmptyYaml(String? content) {
   return false;
 }
 
-bool isNonEmptyScript(String? content) {
-  if (content == null) return false;
-  final trimmed = content.trim();
-  if (trimmed.isEmpty) return false;
-  final stripped = trimmed
-      .replaceAll(RegExp(r'//.*'), '')
-      .replaceAll(RegExp(r'/\*[\s\S]*?\*/'), '')
-      .replaceAll(RegExp(r'\s+'), '');
-  if (stripped == 'functionmain(config){returnconfig;}' ||
-      stripped == 'constmain=(config)=>{returnconfig;}' ||
-      stripped == 'constmain=config=>config' ||
-      stripped.isEmpty) {
-    return false;
+List<PatchEntry> buildPatchEntriesFromMerge(Map<String, dynamic> merge) {
+  final mergeClean = Map<String, dynamic>.from(merge);
+
+  List<Object?>? takeList(String key) {
+    final value = mergeClean.remove(key);
+    return value is List ? value.map(_deepConvert).toList() : null;
   }
-  return true;
+
+  final prependRules = takeList('prepend-rules');
+  final appendRules = takeList('append-rules');
+  final prependProxies = takeList('prepend-proxies');
+  final appendProxies = takeList('append-proxies');
+  final prependGroups = takeList('prepend-proxy-groups');
+  final appendGroups = takeList('append-proxy-groups');
+
+  final converted = <String, Object?>{
+    for (final entry in mergeClean.entries)
+      entry.key: _deepConvert(entry.value),
+  };
+
+  return [
+    if (converted.isNotEmpty) PatchEntry.merge(const [], converted),
+    if (prependRules != null && prependRules.isNotEmpty)
+      PatchEntry.prepend(const ['rules'], prependRules),
+    if (appendRules != null && appendRules.isNotEmpty)
+      PatchEntry.append(const ['rules'], appendRules),
+    if (prependProxies != null && prependProxies.isNotEmpty)
+      PatchEntry.prepend(const ['proxies'], prependProxies),
+    if (appendProxies != null && appendProxies.isNotEmpty)
+      PatchEntry.append(const ['proxies'], appendProxies),
+    if (prependGroups != null && prependGroups.isNotEmpty)
+      PatchEntry.prepend(const ['proxy-groups'], prependGroups),
+    if (appendGroups != null && appendGroups.isNotEmpty)
+      PatchEntry.append(const ['proxy-groups'], appendGroups),
+  ];
 }
 
-Future<bool> hasAnyEnhance({
-  required int profileId,
-  String? fallbackScriptContent,
-}) async {
+Future<List<PatchEntry>> buildMergePatchEntries(int profileId) async {
   final allMerges = await mergeManager.getAll();
   final selectedIds = await mergeManager.getSelectedIds(profileId);
-  final activeMerges = allMerges.where(
-    (m) => m.isGlobal || selectedIds.contains(m.id),
-  );
-  for (final merge in activeMerges) {
+  final entries = <PatchEntry>[];
+
+  Future<void> collect(MergeConfig merge) async {
     final content = await mergeManager.getContent(merge.id);
-    if (isNonEmptyYaml(content)) return true;
-  }
-  if (fallbackScriptContent != null && isNonEmptyScript(fallbackScriptContent)) {
-    return true;
-  }
-  return false;
-}
-
-Future<Map<String, dynamic>> applyEnhanceChain({
-  required Map<String, dynamic> config,
-  required int profileId,
-  String? fallbackScriptContent,
-}) async {
-  var result = Map<String, dynamic>.from(config);
-
-  final allMerges = await mergeManager.getAll();
-  final selectedIds = await mergeManager.getSelectedIds(profileId);
-
-  for (final merge in allMerges.where((m) => m.isGlobal)) {
-    final content = await mergeManager.getContent(merge.id);
-    if (isNonEmptyYaml(content)) {
-      final parsed = loadPlainYaml(content);
-      if (parsed is Map) {
-        result = applyMerge(result, parsed.cast<String, dynamic>());
-      }
+    if (!isNonEmptyYaml(content)) return;
+    final parsed = loadPlainYaml(content);
+    if (parsed is Map) {
+      entries.addAll(
+        buildPatchEntriesFromMerge(parsed.cast<String, dynamic>()),
+      );
     }
   }
 
+  for (final merge in allMerges.where((m) => m.isGlobal)) {
+    await collect(merge);
+  }
   for (final id in selectedIds) {
     final merge = allMerges.firstWhereOrNull((m) => m.id == id);
     if (merge != null && !merge.isGlobal) {
-      final content = await mergeManager.getContent(merge.id);
-      if (isNonEmptyYaml(content)) {
-        final parsed = loadPlainYaml(content);
-        if (parsed is Map) {
-          result = applyMerge(result, parsed.cast<String, dynamic>());
-        }
-      }
+      await collect(merge);
     }
   }
 
-  if (fallbackScriptContent != null &&
-      isNonEmptyScript(fallbackScriptContent)) {
-    result = await handleEvaluate(fallbackScriptContent, result);
-  }
-
-  return result;
+  return entries;
 }
